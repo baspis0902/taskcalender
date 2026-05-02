@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>やることリスト</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;700&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg: #0d0d14; --bg2: #16161f; --bg3: #1e1e2a; --bg4: #26263a;
+  --accent: #6c63ff; --accent2: #a09bff; --glow: rgba(108,99,255,0.28);
+  --green: #3ecf8e; --red: #ff6b6b; --text: #e6e6f0; --text2: #7c7c9c;
+  --text3: #3a3a55; --border: rgba(255,255,255,0.06); --border2: rgba(255,255,255,0.11);
+  --font: 'Noto Sans JP', sans-serif; --nav-h: 68px;
+  --safe-t: env(safe-area-inset-top,0px); --safe-b: env(safe-area-inset-bottom,0px);
+}
+html,body { height:100%; background:var(--bg); color:var(--text); font-family:var(--font); -webkit-font-smoothing:antialiased; overflow:hidden; }
+#app { display:flex; flex-direction:column; height:100dvh; max-width:480px; margin:0 auto; position:relative; }
+
+/* ── HEADER ── */
+#header { flex-shrink:0; background:var(--bg); padding:calc(var(--safe-t) + 20px) 20px 0; border-bottom:1px solid var(--border); z-index:10; }
+#ym-row { display:flex; align-items:baseline; gap:6px; margin-bottom:20px; }
+#year-display { font-size:14px; font-weight:300; color:var(--text2); }
+#month-display { font-size:32px; font-weight:700; color:var(--text); letter-spacing:-.03em; }
+#week-nav { margin-left:auto; display:flex; gap:6px; }
+.wn-btn { width:34px; height:34px; border-radius:50%; border:1px solid var(--border2); background:var(--bg3); color:var(--text2); cursor:pointer; display:flex; align-items:center; justify-content:center; }
+
+#week-strip { display:grid; grid-template-columns:repeat(7,1fr); gap:2px; padding-bottom:14px; }
+.day-col { display:flex; flex-direction:column; align-items:center; gap:5px; cursor:pointer; padding:6px 2px 8px; border-radius:14px; }
+.day-circle { width:36px; height:36px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:14px; color:var(--text2); }
+.is-selected .day-circle { background:var(--bg4); color:var(--text); border:1.5px solid var(--accent2); }
+.is-today .day-circle { background:var(--accent) !important; color:#fff !important; box-shadow:0 0 10px var(--glow); }
+.done-bar { width:24px; height:4px; border-radius:2px; background:var(--bg4); overflow:hidden; }
+.done-bar-fill { height:100%; background:var(--green); transition:width .3s; }
+
+/* ── MAIN ── */
+#main { flex:1; overflow-y:auto; padding:0 16px; scrollbar-width:none; -webkit-overflow-scrolling: touch; }
+.view { display:none; padding-bottom: 120px; }
+.view.active { display:block; }
+
+/* タスクアイテム */
+.task-item { display:flex; align-items:center; gap:12px; padding:13px 14px; background:var(--bg2); border:1px solid var(--border); border-radius:14px; margin-bottom:8px; }
+.task-lbl { flex:1; font-size:15px; color:var(--text); }
+.chk-box { width:26px; height:26px; border-radius:7px; border:1.5px solid var(--border2); cursor:pointer; display:flex; align-items:center; justify-content:center; color:transparent; background:none; transition:all 0.2s; }
+.chk-box.checked { background:var(--green); border-color:var(--green); color:#fff; }
+.del-btn { width:30px; height:30px; border:none; background:none; color:var(--text3); cursor:pointer; display:flex; align-items:center; justify-content:center; }
+
+/* ── LOG ── */
+.log-item { position:relative; display:flex; flex-direction:column; gap:4px; padding:12px 14px; background:var(--bg2); border:1px solid var(--border); border-radius:14px; margin-bottom:8px; }
+.log-time { font-size:11px; color:var(--accent2); font-family:monospace; }
+.log-del-btn { position:absolute; top:12px; right:12px; border:none; background:none; color:var(--text3); cursor:pointer; }
+
+/* ── SETTINGS ── */
+.setting-card { background:var(--bg2); border-radius:14px; padding:16px; margin-top:10px; border:1px solid var(--border); }
+.setting-row { display:flex; justify-content:space-between; align-items:center; padding:8px 0; }
+.day-selector { display:flex; gap:4px; margin-top:12px; justify-content:space-between; }
+.day-btn { flex:1; height:36px; border-radius:8px; border:1px solid var(--border2); background:var(--bg3); color:var(--text2); font-size:12px; cursor:pointer; }
+.day-btn.on { background:var(--accent); color:#fff; border-color:var(--accent); }
+
+.toggle-switch { width:46px; height:26px; border-radius:13px; background:var(--bg4); position:relative; cursor:pointer; border:none; transition:.2s; }
+.toggle-switch.on { background:var(--accent); }
+.toggle-switch::after { content:''; position:absolute; top:3px; left:3px; width:20px; height:20px; background:#fff; border-radius:50%; transition:.2s; }
+.toggle-switch.on::after { transform:translateX(20px); }
+
+/* ── NAV ── */
+#nav-bar { position:fixed; bottom:0; left:50%; transform:translateX(-50%); width:100%; max-width:480px; height:calc(var(--nav-h) + var(--safe-b)); padding-bottom:var(--safe-b); background:rgba(13,13,20,.9); backdrop-filter:blur(24px); border-top:1px solid var(--border); display:flex; justify-content:space-around; align-items:center; z-index:100; }
+.nav-btn { flex:1; height:100%; background:none; border:none; color:var(--text3); font-size:10px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; cursor:pointer; }
+.nav-btn.active { color:var(--accent2); }
+.nav-btn svg { width:22px; height:22px; }
+
+/* 復活：プラスボタン */
+#plus-btn { width:58px; height:58px; border-radius:50%; background:linear-gradient(135deg,var(--accent),#a08aff); border:none; margin-bottom:10px; box-shadow:0 4px 20px var(--glow); cursor:pointer; display:flex; align-items:center; justify-content:center; z-index:101; }
+#plus-btn svg { width:28px; height:28px; stroke: #fff; }
+
+/* MODALS */
+#modal-overlay, #confirm-overlay { position:fixed; inset:0; background:rgba(0,0,0,.6); backdrop-filter:blur(8px); z-index:200; display:none; align-items:flex-end; justify-content:center; }
+.open { display:flex !important; }
+#modal, #confirm-box { width:100%; max-width:480px; background:var(--bg2); border-radius:24px 24px 0 0; padding:20px; border-top: 1px solid var(--border2); }
+#confirm-box { border-radius:24px; margin:20px; align-self:center; border: 1px solid var(--border2); }
+.c-btn { flex:1; padding:16px; border-radius:14px; border:none; font-weight:700; cursor:pointer; }
+</style>
+</head>
+<body>
+
+<div id="app">
+  <div id="header">
+    <div id="ym-row">
+      <div id="year-display"></div>
+      <div id="month-display"></div>
+      <div id="week-nav">
+        <button class="wn-btn" id="prev-week">‹</button>
+        <button class="wn-btn" id="next-week">›</button>
+      </div>
+    </div>
+    <div id="week-strip"></div>
+  </div>
+
+  <div id="main">
+    <div id="home-view" class="view active">
+      <div id="date-heading" style="padding:18px 4px; font-size:14px; color:var(--text2);"></div>
+      <div id="task-list"></div>
+    </div>
+
+    <div id="log-view" class="view">
+      <div style="padding:18px 4px; font-size:14px; color:var(--text2);">チェック記録</div>
+      <div id="log-list"></div>
+    </div>
+
+    <div id="settings-view" class="view">
+      <div id="mobile-only-notif" style="display:none;">
+        <div style="font-size:12px; color:var(--text3); padding:18px 4px 5px;">通知設定 (モバイル専用)</div>
+        <div class="setting-card">
+          <div class="setting-row">
+            <span>通知を有効にする</span>
+            <button id="notif-toggle" class="toggle-switch"></button>
+          </div>
+          <div class="setting-row">
+            <span>通知時刻</span>
+            <input type="time" id="notif-time" style="background:var(--bg3); color:#fff; border:1px solid var(--border2); padding:5px; border-radius:6px; font-family: inherit;">
+          </div>
+          <div class="setting-row" style="margin-top:10px;">
+            <span>未完了の日のみ通知</span>
+            <button id="notif-incomplete-only" class="toggle-switch"></button>
+          </div>
+          <div style="font-size:13px; color:var(--text2); margin-top:15px;">繰り返す曜日</div>
+          <div class="day-selector">
+            <button class="day-btn" data-day="1">月</button>
+            <button class="day-btn" data-day="2">火</button>
+            <button class="day-btn" data-day="3">水</button>
+            <button class="day-btn" data-day="4">木</button>
+            <button class="day-btn" data-day="5">金</button>
+            <button class="day-btn" data-day="6">土</button>
+            <button class="day-btn" data-day="0">日</button>
+          </div>
+        </div>
+      </div>
+      
+      <div style="font-size:12px; color:var(--text3); padding:18px 4px 5px;">タスク管理</div>
+      <div class="setting-card">
+        <div class="setting-row">
+          <span>登録タスク数</span>
+          <span id="task-count" style="color:var(--text2);">0 件</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="nav-bar">
+    <button class="nav-btn active" id="nav-home">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9.5L12 3l9 6.5V20a1 1 0 01-1 1H4a1 1 0 01-1-1V9.5z"/><path d="M9 21V12h6v9"/></svg>ホーム
+    </button>
+    <button id="plus-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke-width="2.5" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+    </button>
+    <button class="nav-btn" id="nav-log">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M8 13h8M8 17h8"/></svg>記録
+    </button>
+    <button class="nav-btn" id="nav-settings">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>設定
+    </button>
+  </div>
+</div>
+
+<div id="modal-overlay"><div id="modal">
+  <div style="width:40px; height:4px; background:var(--bg4); border-radius:2px; margin:0 auto 20px;"></div>
+  <input id="modal-input" type="text" placeholder="新しいタスクを入力..." style="width:100%; padding:16px; background:var(--bg3); color:#fff; border:1px solid var(--border2); border-radius:14px; margin-bottom:15px; font-size:16px; outline:none; font-family: inherit;">
+  <button id="modal-save" style="width:100%; padding:16px; background:var(--accent); color:#fff; border:none; border-radius:14px; font-weight:700; cursor:pointer;">追加する</button>
+</div></div>
+
+<div id="confirm-overlay"><div id="confirm-box">
+  <div style="font-weight:500; margin-bottom:10px;">タスクを削除しますか？</div>
+  <div style="font-size:13px; color:var(--text2); margin-bottom:24px;">この操作は取り消せません。</div>
+  <div style="display:flex; gap:12px;">
+    <button class="c-btn" id="confirm-cancel" style="background:var(--bg4); color:var(--text2);">キャンセル</button>
+    <button class="c-btn" id="confirm-ok" style="background:var(--red); color:#fff;">削除</button>
+  </div>
+</div></div>
+
+<script>
+// ストレージキーを固定
+const SK = { tasks:'tc_tasks_vfinal', done:'tc_done_vfinal', log:'tc_log_vfinal', notif:'tc_notif_vfinal' };
+let tasks=[], done={}, log=[], notif={enabled:false, time:'21:00', days:[0,1,2,3,4,5,6], incompleteOnly:true};
+
+// データの読み込み
+function loadData(){
+  try {
+    const t = localStorage.getItem(SK.tasks);
+    const d = localStorage.getItem(SK.done);
+    const l = localStorage.getItem(SK.log);
+    const n = localStorage.getItem(SK.notif);
+    
+    tasks = t ? JSON.parse(t) : [];
+    done = d ? JSON.parse(d) : {};
+    log = l ? JSON.parse(l) : [];
+    if(n) notif = Object.assign(notif, JSON.parse(n));
+  } catch(e){ console.error("Load Error", e); }
+}
+
+// データの保存（この関数が全ての変更時に呼ばれる）
+function saveData(){
+  localStorage.setItem(SK.tasks, JSON.stringify(tasks));
+  localStorage.setItem(SK.done, JSON.stringify(done));
+  localStorage.setItem(SK.log, JSON.stringify(log));
+  localStorage.setItem(SK.notif, JSON.stringify(notif));
+}
+
+loadData();
+
+const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+if(isMobile) document.getElementById('mobile-only-notif').style.display = 'block';
+
+function dateKey(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+let selectedDate = new Date(); selectedDate.setHours(0,0,0,0);
+let weekStart = new Date(selectedDate); weekStart.setDate(weekStart.getDate() - weekStart.getDay());
+
+function renderHeader(){
+  document.getElementById('year-display').textContent = selectedDate.getFullYear()+'年';
+  document.getElementById('month-display').textContent = (selectedDate.getMonth()+1)+'月';
+  const strip = document.getElementById('week-strip'); strip.innerHTML = '';
+  const todayTime = new Date().setHours(0,0,0,0);
+  
+  for(let i=0;i<7;i++){
+    const d = new Date(weekStart); d.setDate(d.getDate()+i);
+    const dk = dateKey(d);
+    const doneCnt = tasks.filter(t => done[dk] && done[dk][t.id]).length;
+    const col = document.createElement('div');
+    col.className = 'day-col' + (d.getTime() === selectedDate.getTime() ? ' is-selected' : '') + (d.getTime() === todayTime ? ' is-today' : '');
+    col.innerHTML = `<div class="day-circle">${d.getDate()}</div><div class="done-bar"><div class="done-bar-fill" style="width:${tasks.length?(doneCnt/tasks.length*100):0}%"></div></div>`;
+    col.onclick = () => { selectedDate = new Date(d); renderHeader(); renderHome(); };
+    strip.appendChild(col);
+  }
+}
+
+function renderHome(){
+  const dk = dateKey(selectedDate);
+  document.getElementById('date-heading').textContent = (selectedDate.getMonth()+1)+'月'+selectedDate.getDate()+'日のタスク';
+  const list = document.getElementById('task-list'); list.innerHTML = '';
+  
+  if(tasks.length === 0) {
+    list.innerHTML = `<div style="text-align:center; padding:40px; color:var(--text3); font-size:13px;">タスクを追加してください</div>`;
+    return;
+  }
+
+  tasks.forEach(t => {
+    const isDone = !!(done[dk] && done[dk][t.id]);
+    const item = document.createElement('div');
+    item.className = 'task-item';
+    item.innerHTML = `
+      <button class="chk-box ${isDone?'checked':''}">${isDone?'✓':''}</button>
+      <div class="task-lbl">${t.text}</div>
+      <button class="del-btn" onclick="confirmDelete('${t.id}')">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>`;
+    
+    item.querySelector('.chk-box').onclick = () => {
+      if(!done[dk]) done[dk] = {};
+      if(done[dk][t.id]) { 
+        delete done[dk][t.id]; 
+        log.unshift({ts:Date.now(), text:t.text, date:dk, type:'uncheck'}); 
+      } else { 
+        done[dk][t.id] = true; 
+        log.unshift({ts:Date.now(), text:t.text, date:dk, type:'check'}); 
+      }
+      saveData(); renderHeader(); renderHome();
+    };
+    list.appendChild(item);
+  });
+}
+
+function renderLog(){
+  const list = document.getElementById('log-list'); list.innerHTML = '';
+  log.forEach((e, i) => {
+    const item = document.createElement('div');
+    item.className = 'log-item';
+    item.innerHTML = `
+      <div class="log-time">${new Date(e.ts).toLocaleString()}</div>
+      <div class="log-text">${e.type==='check'?'✓ ':'◻️ '}${e.text}</div>
+      <div class="log-sub">${e.date}のタスク</div>
+      <button class="log-del-btn" onclick="deleteLog(${i})">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+      </button>`;
+    list.appendChild(item);
+  });
+}
+function deleteLog(i){ log.splice(i,1); saveData(); renderLog(); }
+
+let pendingDelId = null;
+function confirmDelete(id){ pendingDelId = id; document.getElementById('confirm-overlay').classList.add('open'); }
+
+document.getElementById('confirm-ok').onclick = () => { 
+  tasks = tasks.filter(t => t.id !== pendingDelId); 
+  saveData(); 
+  document.getElementById('confirm-overlay').classList.remove('open'); 
+  renderHome(); renderHeader(); 
+};
+document.getElementById('confirm-cancel').onclick = () => document.getElementById('confirm-overlay').classList.remove('open');
+
+function showView(id){
+  document.querySelectorAll('.view, .nav-btn').forEach(el => el.classList.remove('active'));
+  document.getElementById(id+'-view').classList.add('active');
+  document.getElementById('nav-'+id).classList.add('active');
+  if(id==='log') renderLog();
+  if(id==='settings') {
+    document.getElementById('task-count').textContent = tasks.length + ' 件';
+    if(isMobile) updateNotifUI();
+  }
+}
+
+function updateNotifUI(){
+  const nt = document.getElementById('notif-toggle');
+  const io = document.getElementById('notif-incomplete-only');
+  nt.className = 'toggle-switch' + (notif.enabled?' on':'');
+  io.className = 'toggle-switch' + (notif.incompleteOnly?' on':'');
+  document.getElementById('notif-time').value = notif.time;
+  document.querySelectorAll('.day-btn').forEach(btn => {
+    btn.className = 'day-btn' + (notif.days.includes(parseInt(btn.dataset.day)) ? ' on' : '');
+  });
+}
+
+if(isMobile){
+  document.getElementById('notif-toggle').onclick = async () => {
+    if(!notif.enabled && Notification.permission !== 'granted') await Notification.requestPermission();
+    notif.enabled = !notif.enabled; saveData(); updateNotifUI();
+  };
+  document.getElementById('notif-incomplete-only').onclick = () => { notif.incompleteOnly = !notif.incompleteOnly; saveData(); updateNotifUI(); };
+  document.getElementById('notif-time').onchange = (e) => { notif.time = e.target.value; saveData(); };
+  document.querySelectorAll('.day-btn').forEach(btn => {
+    btn.onclick = () => {
+      const d = parseInt(btn.dataset.day);
+      if(notif.days.includes(d)) notif.days = notif.days.filter(x => x!==d);
+      else notif.days.push(d);
+      saveData(); updateNotifUI();
+    };
+  });
+}
+
+document.getElementById('nav-home').onclick = () => showView('home');
+document.getElementById('nav-log').onclick = () => showView('log');
+document.getElementById('nav-settings').onclick = () => showView('settings');
+document.getElementById('prev-week').onclick = () => { weekStart.setDate(weekStart.getDate()-7); renderHeader(); };
+document.getElementById('next-week').onclick = () => { weekStart.setDate(weekStart.getDate()+7); renderHeader(); };
+
+document.getElementById('plus-btn').onclick = () => document.getElementById('modal-overlay').classList.add('open');
+document.getElementById('modal-save').onclick = () => {
+  const val = document.getElementById('modal-input').value.trim();
+  if(val){ 
+    const newId = Date.now().toString();
+    tasks.push({id: newId, text: val}); 
+    saveData(); 
+    document.getElementById('modal-input').value = ''; 
+    document.getElementById('modal-overlay').classList.remove('open'); 
+    renderHome(); renderHeader(); 
+  }
+};
+
+// 初期表示
+renderHeader(); renderHome();
+</script>
+</body>
+</html>
